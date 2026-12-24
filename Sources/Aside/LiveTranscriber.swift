@@ -17,6 +17,9 @@ enum TranscriberError: LocalizedError {
 
 /// Turns one live audio stream into text on this Mac with Apple's SpeechAnalyzer.
 /// No audio leaves the machine and nothing is written to disk here.
+///
+/// The streaming setup (volatile results, model download and reservation, buffer
+/// conversion) follows FluidInference/swift-scribe (MIT). See ACKNOWLEDGMENTS.md.
 final class LiveTranscriber: @unchecked Sendable {
     private var analyzer: SpeechAnalyzer?
     private var transcriber: SpeechTranscriber?
@@ -46,6 +49,12 @@ final class LiveTranscriber: @unchecked Sendable {
         // Downloads the on-device speech model the first time (needs internet once).
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
+        }
+
+        // Keep the model reserved for this app so the system does not evict it mid-call.
+        let reserved = await AssetInventory.reservedLocales
+        if !reserved.contains(where: { $0.identifier(.bcp47) == supported.identifier(.bcp47) }) {
+            _ = try? await AssetInventory.reserve(locale: supported)
         }
 
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {

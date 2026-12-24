@@ -5,6 +5,9 @@ import CoreAudio
 /// Captures everything the Mac is playing (the other side of a Zoom, Meet, FaceTime or
 /// relayed iPhone call) with a Core Audio process tap. No bot joins the call and no
 /// screen-recording permission is needed, only "System Audio Recording".
+///
+/// The tap plus private aggregate device setup follows insidegui/AudioCap
+/// (BSD 2-Clause). See ACKNOWLEDGMENTS.md.
 final class SystemAudioCapture {
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)

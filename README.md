@@ -1,20 +1,48 @@
 # Aside
 
-**Ask a private question in the middle of a call, and get the answer from what has already been said.**
+**A second set of ears on every call. It answers your private questions with proof, and it catches contradictions while the call is still live.**
 
-Aside is a native Mac app for Apple silicon. It listens to both sides of a Zoom, Google Meet, FaceTime or relayed iPhone call, transcribes them on the Mac, and lets you type a question to Claude without interrupting anyone. When the call ends it writes the notes.
+Aside is a native Mac app for Apple silicon. It listens to both sides of a Zoom, Google Meet, Teams, FaceTime or relayed iPhone call, transcribes them on the Mac, and uses Claude for three things:
 
-> **Status: first draft, not yet built or run on a Mac.** The code was written in an environment with no Swift compiler and no audio hardware. Expect compile errors on the first build and plan a short fixing session. See [What is untested](#what-is-untested).
+1. **Ask.** Type a question instead of interrupting. The answer streams back in a few seconds, and under it are the exact lines it rests on. Click one to jump to that moment in the transcript.
+2. **Ledger.** Every number, date, commitment, ask and decision is recorded as it is said, each tied to its line and speaker. When something contradicts an earlier line, a previous call with the same people, or your own prep brief, a banner tells you while you can still ask about it.
+3. **Notes.** Summary, decisions and action items when you press Stop, saved with the ledger and transcript as one Markdown file.
 
-## What it does
+> **Status.** The call logic (questions, receipts, ledger, memory, file export) is covered by 48 automated tests that pass. The Mac-only layer (window, audio capture, speech-to-text) has been syntax-checked and reviewed against Apple's documentation, but it has **not yet been compiled or run on a Mac**. Expect a short fixing session on the first build. See [What is verified](#what-is-verified).
+
+## What a call looks like
+
+```
+ ┌───────────────────────────────────────────────────────────────┐
+ │ ■ Stop    Listening                                   📌  ⚙   │
+ ├───────────────────────────────────────────────────────────────┤
+ │ ⚠ Conflict with earlier in this call            [Show line] ✕ │
+ │ Before: ARR is $1.2M (line 14)                                │
+ │ Now:    "around two million in ARR" (line 96)                 │
+ ├───────────────────────────────────────────────────────────────┤
+ │   Ask  │  Ledger (1!)  │  Transcript  │  Notes                │
+ │                                                               │
+ │ What did they commit to on timing?                            │
+ │ A signed term sheet by March 3, and the data room link        │
+ │ by Friday.                                                    │
+ │  ❝ L41 Them: we can have a signed term sheet by…    line 41   │
+ │  ❝ L58 Them: I'll get you the data room link by…    line 58   │
+ ├───────────────────────────────────────────────────────────────┤
+ │ [What did I miss?] [What was I just asked?] [Commitments?]    │
+ │ Ask privately…                                        [Ask]   │
+ └───────────────────────────────────────────────────────────────┘
+```
+
+## What is different
 
 | | |
 |---|---|
-| **Ask on the fly** | Type a question such as "what number did they quote for year two?" and get a one to three sentence answer, streamed as it is written. |
-| **One-tap prompts** | "What did I miss in the last two minutes?", "What was I just asked?", "Action items so far?" |
-| **Live transcript** | Two labeled streams: **Me** (your microphone) and **Them** (everything the Mac plays). |
-| **Notes** | Summary, decisions, action items, open questions, names and numbers. Written when you press Stop, or on demand during the call. |
-| **Saved as text** | Notes, your private questions and the transcript go to one Markdown file in `Documents/Aside`. Audio is never stored. |
+| **Receipts, not just answers** | Answers use Claude's citation feature over a line-by-line transcript, so each quoted line is the model's actual source, returned by the API, and not a paraphrase. You can check an answer in one glance before you repeat it out loud. |
+| **A ledger that argues back** | The app does not wait to be asked. It keeps the record of hard facts and interrupts only for a real contradiction: a different figure for the same metric, a different date for the same deadline. |
+| **Memory across calls** | Name who the call is with and the ledger from earlier calls is loaded. You see what they owed you from last time before you start, and a figure that changed since the last call gets flagged. |
+| **Your brief is part of the call** | Paste what you know going in (their deck numbers, an email, your goals). Answers draw on it and the ledger checks what is said against it. |
+| **Built for long calls** | The transcript is sent in sealed 40-line chunks that never change, so the API can cache what was already said. Follow-up questions within five minutes of each other reuse that cache, which cuts their cost and wait. |
+| **No bot, no audio leaving the Mac** | The other side is captured from the Mac's own audio output. Speech-to-text runs on the device with Apple's model. Only text goes to Claude. No audio is ever stored. |
 
 ## How it works
 
@@ -22,96 +50,120 @@ Aside is a native Mac app for Apple silicon. It listens to both sides of a Zoom,
 flowchart LR
     Mic[Your microphone] --> STT1[Apple SpeechAnalyzer<br/>on device]
     Sys[Mac audio output<br/>Core Audio tap] --> STT2[Apple SpeechAnalyzer<br/>on device]
-    STT1 -->|Me| T[Running transcript<br/>in memory]
+    STT1 -->|Me| T[Numbered transcript<br/>in memory]
     STT2 -->|Them| T
-    You[Your typed question] --> C
-    T --> C[Claude API]
-    C --> A[Short answer in the Aside window]
-    T --> N[Notes at end of call]
+    B[Prep brief] --> E
+    M[(Memory of<br/>earlier calls)] --> E
+    T --> E[Call engine]
+    E -->|your question + cited documents| A[Claude Opus 5.6<br/>answer with receipts]
+    E -->|new lines every few seconds| L[Claude Haiku 5.5<br/>ledger + conflicts]
+    E -->|on Stop| N[Notes]
+    N --> F[Markdown file<br/>Documents/Aside]
+    L --> M
 ```
-
-- **No bot joins the call.** The other side is captured from the Mac's own audio output with a Core Audio tap, so it works with any calling app.
-- **Speech-to-text runs on the Mac.** Audio never leaves the machine. Apple's speech model downloads once on first use.
-- **Only text goes to Claude**, and only when you ask a question or notes are written.
 
 ## Requirements
 
 - A Mac with Apple silicon running macOS 26 or later
-- Apple's developer tools (free, installed in step 1)
-- A Claude API key from [platform.claude.com](https://platform.claude.com) (pay as you go; this is separate from a claude.ai subscription)
+- Apple's developer tools (free)
+- A Claude API key from [platform.claude.com](https://platform.claude.com) (pay as you go; separate from a claude.ai subscription)
 
 ## Setup
 
 The step-by-step version, with the GitHub and API key steps and a troubleshooting table, is in [SETUP.md](SETUP.md). The short version:
 
-1. Open **Terminal** and install Apple's developer tools. Skip this if Xcode is already installed.
-   ```bash
-   xcode-select --install
-   ```
-2. Download this repository and build the app.
-   ```bash
-   git clone https://github.com/SupremeElementary/aside-call-assistant.git
-   cd aside-call-assistant
-   ./build.sh
-   ```
-   The app opens when the build finishes. It lives at `build/Aside.app`; drag it to Applications if you want to keep it there.
-3. Paste your Claude API key into the Settings sheet that appears. It is stored in the Mac's Keychain, never in a file.
-4. Press **Start listening**. macOS asks for two permissions the first time: **Microphone** and **System Audio Recording**. Allow both.
+```bash
+xcode-select --install          # once, if Xcode is not installed
+git clone https://github.com/SupremeElementary/aside-call-assistant.git
+cd aside-call-assistant
+./build.sh                      # builds build/Aside.app and opens it
+```
+
+Paste your API key into the Settings sheet (it is stored in the Mac's Keychain), press **Start listening**, and allow **Microphone** and **System Audio Recording** when macOS asks.
 
 ## Using it on a call
 
-1. Join the call as usual. **Wear headphones.** On speakers, the microphone also hears the other side and their words show up twice.
-2. Press **Start listening** and say that the call is being transcribed (see [Consent](#consent)).
-3. Type questions in the box at the bottom. The window stays above the call window while the pin is on.
-4. Press **Stop**. Notes are written and everything is saved to `Documents/Aside`.
+1. Before the call, type who it is with and press **Add brief** if you have prep material. Both are optional.
+2. Join the call as usual. **Wear headphones.** On speakers, the microphone also hears the other side and their words show up twice.
+3. Press **Start listening** and say that the call is being transcribed (see [Consent](#consent)).
+4. Ask questions in the box at the bottom. Watch for the orange conflict banner.
+5. Press **Stop**. The ledger is finished, notes are written, and everything is saved to `Documents/Aside`.
 
 If you share your entire screen, the other side can see the Aside window. Share a single window instead.
 
-## What works with phone calls
+## Phone calls
 
 | Call type | Works? | How |
 |---|---|---|
 | Zoom, Google Meet, Teams, FaceTime on the Mac | Yes | Both sides are captured directly. |
-| iPhone call answered **on the Mac** (iPhone call relay through FaceTime) | Expected to work, not yet tested | The call audio plays through the Mac, so the tap should pick it up. |
-| Call taken on the iPhone itself | Your side plus speakerphone only | iOS gives other apps no access to call audio. Put the phone on speaker next to the Mac and everything lands in the **Me** stream. |
+| iPhone call answered **on the Mac** (iPhone call relay) | Expected to work, not yet tested | The call audio plays through the Mac, so the tap should pick it up. |
+| Call taken on the iPhone itself | Speakerphone only | iOS gives other apps no access to call audio. Put the phone on speaker next to the Mac; everything lands in the **Me** stream. |
 
 ## Consent
 
-California (Penal Code 632) and about a dozen other states require every party's consent to record a confidential call, and whether live transcription counts as recording is being litigated now (suits against Otter and Granola are pending). The app is built around that: it stores no audio, keeps the transcript on your Mac, and step 2 above is to say at the start that the call is being transcribed.
+California (Penal Code 632) and about a dozen other states require every party's consent to record a confidential call, and whether live transcription counts as recording is being litigated now (suits against Otter and Granola are pending). The app is built around that: it stores no audio, keeps the transcript on your Mac, and step 3 above is to say at the start that the call is being transcribed.
 
 ## Models and cost
 
-The default is **Claude Opus 5.6** at low effort, which keeps answers quick. Settings also offers Sonnet 5.6 and Haiku 5.5; pick Haiku if answers feel slow. Each question sends the transcript so far, so a question an hour into a call costs roughly 5 cents on Opus and a fraction of a cent on Haiku. Opus 5.6 requires the API organization's default 30-day data retention.
+| Job | Default model | Rough cost for a one-hour call |
+|---|---|---|
+| Answers and notes | Claude Opus 5.6, low effort | A few cents per question, about 15 cents for notes |
+| Ledger | Claude Haiku 5.5 | Under 10 cents for the whole call |
 
-## What is untested
+Both are changeable in Settings. Pick Haiku for answers if they feel slow; pick Sonnet for the ledger if it misses conflicts. Opus 5.6 requires the API organization's default 30-day data retention.
 
-Nothing here has run on a real Mac yet. In rough order of risk:
+## What is verified
 
-1. **Two transcribers at once.** Apple limits simultaneous speech analyses per device. If the second one fails with "insufficient resources", the fix is to mix both streams into one transcriber and lose the Me/Them labels, or to enable `ignoresResourceLimits`.
-2. **The Core Audio tap.** Written from Apple's documented steps; the permission prompt, format handling and device switching mid-call (for example connecting AirPods) all need a live check.
-3. **Compile errors.** Apple's speech API is new and a few signatures may differ from what is written here.
-4. **Relayed iPhone calls.**
+**Tested here (48 tests, run with `swift test`, also on Linux):**
+- Transcript lines are numbered, chunked and cached correctly, and sealed chunks stay byte-identical as the call grows.
+- Every request to Claude has the documented shape: citations on every document, one cache mark in the right place, a strict JSON schema for the ledger, no parameters the current models reject.
+- Citations from the API map back to the right transcript lines, the brief, or earlier calls; indexes that do not exist are rejected.
+- The ledger drops entries pointing at lines it was not asked about, removes duplicates, takes the speaker from the transcript rather than from the model, and survives malformed or cut-off replies.
+- A full call from start to Stop, against a simulated Claude: answers stream, conflicts raise alerts, the file is written, and the next call with the same people starts with the memory.
+- The tests were checked by breaking the code on purpose and confirming they fail.
+
+**Not yet verified, in order of risk:**
+1. **Nothing has run against the real Claude API.** Request shapes follow the current documentation, but no key was available in the build environment. How well the ledger model spots real contradictions is unmeasured.
+2. **The Mac layer has never been compiled.** It passes a syntax check and matches Apple's documented signatures, but type errors are likely on the first build.
+3. **Two transcribers at once.** Apple limits simultaneous speech analyses. If your own side fails to start, the app keeps going with the other side only and says so.
+4. **The Core Audio tap** on a real machine: the permission prompt, and switching audio devices mid-call.
+5. **Relayed iPhone calls.**
+6. **"Them" is one stream.** Several people on the other side are not told apart yet.
 
 ## Project layout
 
 ```
-Sources/Aside/
-  AsideApp.swift            App entry point
-  ContentView.swift         Window: Ask, Transcript, Notes tabs and Settings
-  CallSession.swift         One call: transcript, questions, notes, saving
-  LiveTranscriber.swift     On-device speech-to-text for one audio stream
-  MicCapture.swift          Your side (microphone)
-  SystemAudioCapture.swift  Their side (Core Audio tap on the Mac's output)
-  ClaudeClient.swift        Streaming requests to the Claude API
-  Keychain.swift            API key storage
+Sources/AsideCore/          Plain Swift, fully tested, no Apple-only frameworks
+  CallEngine.swift            One call: transcript, questions, ledger, notes, finish
+  TranscriptDocuments.swift   Transcript as cited, cacheable documents
+  Ledger.swift                Entries, conflicts, validation, pacing
+  Requests.swift              Exact JSON for every Claude request
+  StreamParser.swift          Streaming replies and citations
+  MemoryStore.swift           Memory of earlier calls, per counterpart
+  Exporter.swift              The saved Markdown file
+  Prompts.swift               The three system prompts
+Sources/Aside/              The Mac app
+  ContentView.swift           Window: Ask, Ledger, Transcript, Notes, brief, settings
+  CallSession.swift           Connects audio and speech to the engine
+  LiveTranscriber.swift       On-device speech-to-text for one audio stream
+  MicCapture.swift            Your side (microphone)
+  SystemAudioCapture.swift    Their side (Core Audio tap on the Mac's output)
+  ClaudeTransport.swift       HTTPS streaming to the Claude API
+  Keychain.swift              API key storage
+Tests/AsideCoreTests/       48 tests
 Support/Info.plist          App metadata and permission prompts
-SETUP.md                    Step-by-step setup guide
 build.sh                    Builds build/Aside.app
+SETUP.md                    Step-by-step setup guide
+ACKNOWLEDGMENTS.md          Open-source projects this builds on
 ```
+
+## Built on
+
+The audio tap follows [AudioCap](https://github.com/insidegui/AudioCap) (BSD 2-Clause) and the live speech-to-text follows [swift-scribe](https://github.com/FluidInference/swift-scribe) (MIT). Details and license notices are in [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
 
 ## Next
 
+- Tell apart the people on the other side (speaker diarization, for example with FluidAudio)
 - Global hotkey to jump to the question box from any app
-- Cache the transcript between questions to cut cost and delay on long calls
-- Prep mode: load a brief (who is on the call, your goals) so answers use it
-- Searchable history across past calls
+- Measure ledger accuracy on recorded calls and tune the prompt
+- Search across all past calls
