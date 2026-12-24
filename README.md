@@ -42,6 +42,8 @@ flowchart LR
 
 ## Setup
 
+The step-by-step version, with the GitHub and API key steps and a troubleshooting table, is in [SETUP.md](SETUP.md). The short version:
+
 1. Open **Terminal** and install Apple's developer tools. Skip this if Xcode is already installed.
    ```bash
    xcode-select --install
@@ -103,6 +105,7 @@ Sources/Aside/
   ClaudeClient.swift        Streaming requests to the Claude API
   Keychain.swift            API key storage
 Support/Info.plist          App metadata and permission prompts
+SETUP.md                    Step-by-step setup guide
 build.sh                    Builds build/Aside.app
 ```
 

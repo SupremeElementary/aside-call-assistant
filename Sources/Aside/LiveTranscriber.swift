@@ -24,6 +24,8 @@ final class LiveTranscriber: @unchecked Sendable {
     private var analyzerFormat: AVAudioFormat?
     private var converter: AVAudioConverter?
     private var resultsTask: Task<Void, Never>?
+    /// Guards the fields that the audio thread reads while the main thread starts or stops.
+    private let lock = NSLock()
 
     /// `onResult(text, isFinal)`: partial text is replaced by later results until `isFinal` is true.
     func start(
@@ -55,8 +57,10 @@ final class LiveTranscriber: @unchecked Sendable {
 
         self.transcriber = transcriber
         self.analyzer = analyzer
-        self.analyzerFormat = format
-        self.input = continuation
+        lock.withLock {
+            self.analyzerFormat = format
+            self.input = continuation
+        }
 
         resultsTask = Task {
             do {
@@ -76,14 +80,20 @@ final class LiveTranscriber: @unchecked Sendable {
 
     /// Called from audio threads. Converts to the model's format and queues the audio.
     func append(_ buffer: AVAudioPCMBuffer) {
+        lock.lock()
+        defer { lock.unlock() }
         guard let format = analyzerFormat, let input, buffer.frameLength > 0 else { return }
         guard let converted = convert(buffer, to: format) else { return }
         input.yield(AnalyzerInput(buffer: converted))
     }
 
     func stop() async {
-        input?.finish()
-        input = nil
+        lock.withLock {
+            input?.finish()
+            input = nil
+            analyzerFormat = nil
+            converter = nil
+        }
         try? await analyzer?.finalizeAndFinishThroughEndOfInput()
         // Give the last results a moment to arrive, then stop listening for them.
         try? await Task.sleep(for: .milliseconds(300))
@@ -91,8 +101,6 @@ final class LiveTranscriber: @unchecked Sendable {
         resultsTask = nil
         analyzer = nil
         transcriber = nil
-        converter = nil
-        analyzerFormat = nil
     }
 
     private func convert(_ buffer: AVAudioPCMBuffer, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
