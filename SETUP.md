@@ -1,14 +1,10 @@
 # Setup guide
 
-Three parts, about 15 minutes in total. Do them in order.
+Three parts, about 13 minutes in total. Do them in order.
 
-## 1. Put the code on GitHub (2 minutes)
+## 1. The code is on GitHub (done)
 
-1. Go to [github.com/new](https://github.com/new).
-2. Repository name: `aside-call-assistant`. Choose **Private**. Leave every checkbox empty (no README, no .gitignore, no license), because the code already has them.
-3. Press **Create repository**.
-4. In the Claude project, open Project settings, go to Repositories, and add `SupremeElementary/aside-call-assistant`.
-5. Tell Claude in the project "the repo is ready". Claude pushes the code. Each push starts an automatic build on one of GitHub's Macs, which is how compile errors get found and fixed before you touch anything.
+The code lives at [github.com/SupremeElementary/aside-call-assistant](https://github.com/SupremeElementary/aside-call-assistant). Each push starts an automatic build on one of GitHub's Macs, under the **Actions** tab, which is how compile errors get found and fixed before you touch anything.
 
 ## 2. Get a Claude API key (5 minutes)
 
