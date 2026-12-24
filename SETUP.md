@@ -42,6 +42,8 @@ You need macOS 26 or later on Apple silicon. Check under Apple menu > About This
 9. After a minute, open the Ledger tab. Any numbers, dates or commitments from the video should be listed.
 10. Press **Stop**. Notes appear in the Notes tab, and the file is in Documents > Aside.
 
+To try the knowledge folder, press **Open** on the Knowledge line, drop any document into the folder that opens, press the reload arrow, and ask a question about it. macOS may ask once for permission to read your Documents folder.
+
 To see a conflict alert, press **Add brief** before starting, type a false fact about the video (for example a wrong price or date), and start again. When the video states the real one, an orange banner should appear.
 
 ## If something goes wrong

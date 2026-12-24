@@ -28,6 +28,8 @@ public final class CallEngine {
     // Set before `begin()`.
     public var counterpart = ""
     public var brief = ""
+    /// The user's reference files, sent with every question. Not used by the ledger.
+    public var knowledge = KnowledgeBase()
     public var askModel = ClaudeModel.opus
     public var ledgerModel = ClaudeModel.haiku
 
@@ -149,7 +151,7 @@ public final class CallEngine {
         // Freeze the documents now: citations refer to this exact layout even if the call moves on.
         let documents = TranscriptDocuments(
             segments: segments, partialThem: partialThem, partialMe: partialMe,
-            brief: brief, history: history, timeZone: timeZone
+            brief: brief, history: history, knowledge: knowledge, timeZone: timeZone
         )
         let request = Requests.ask(model: askModel, documents: documents, question: q,
                                    prior: exchanges, now: now(), timeZone: timeZone)

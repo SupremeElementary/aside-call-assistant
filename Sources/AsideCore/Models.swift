@@ -31,6 +31,8 @@ public enum ReceiptSource: Equatable, Sendable {
     case history
     /// Speech that was still in progress when the question was asked.
     case live
+    /// One of the user's reference files, by title.
+    case knowledge(String)
 }
 
 /// Proof for part of an answer: the exact words Claude relied on and where they are.

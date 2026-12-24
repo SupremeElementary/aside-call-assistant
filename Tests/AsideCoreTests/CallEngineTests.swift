@@ -292,6 +292,32 @@ final class CallEngineTests: XCTestCase {
         XCTAssertTrue(other.history.isEmpty)
     }
 
+    func testAskSendsKnowledgeAndResolvesReceiptsToFiles() async {
+        let transport = FakeTransport()
+        let engine = makeEngine(transport)
+        engine.knowledge = KnowledgeBase(files: [
+            KnowledgeFile(title: "Plaud - Acme intro call.md", text: "Dana said ARR was $900k.", modified: clock.date),
+        ])
+        engine.begin()
+        speak(engine, .them, "Our ARR is 1.2 million.")
+        transport.askReplies = [[
+            .text("Your Plaud notes from the intro call say $900k; today they said $1.2M."),
+            .citation(documentIndex: 0, startBlock: 0, endBlock: 1, quote: "Dana said ARR was $900k."),
+            .citation(documentIndex: 1, startBlock: 0, endBlock: 1, quote: "L1 Them: Our ARR is 1.2 million."),
+            .stop(reason: "end_turn"),
+        ]]
+        await engine.ask("Has their ARR changed since we first spoke?")
+        XCTAssertEqual(engine.exchanges[0].receipts.map(\.source), [.knowledge("Plaud - Acme intro call.md"), .transcript([0])])
+        let content = ((transport.requests[0].body["messages"] as! [[String: Any]])[0]["content"] as! [[String: Any]])
+        XCTAssertEqual(content[0]["title"] as? String, "Plaud - Acme intro call.md")
+        XCTAssertEqual((content[0]["cache_control"] as? [String: Any])?["ttl"] as? String, "1h")
+
+        // The ledger does not carry the reference files.
+        await engine.ledgerTick(force: true)
+        let ledgerText = "\(transport.requests[1].body)"
+        XCTAssertFalse(ledgerText.contains("900k"))
+    }
+
     func testFinishWithNothingSaidSavesNothing() async {
         let transport = FakeTransport()
         let engine = makeEngine(transport)

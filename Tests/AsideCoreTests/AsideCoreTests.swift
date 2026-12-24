@@ -33,7 +33,7 @@ final class TranscriptDocumentsTests: XCTestCase {
         let docs = TranscriptDocuments(segments: makeSegments(5), timeZone: utc)
         XCTAssertEqual(docs.documents.count, 1)
         XCTAssertEqual(docs.documents[0].kind, .tail(firstSegment: 0, finalCount: 5))
-        XCTAssertFalse(docs.documents[0].cacheBreakpoint)
+        XCTAssertNil(docs.documents[0].cache)
         XCTAssertTrue(docs.documents[0].blocks[0].hasPrefix("L1 ["))
         XCTAssertTrue(docs.documents[0].blocks[0].hasSuffix("Them: line number 1"))
     }
@@ -43,7 +43,7 @@ final class TranscriptDocumentsTests: XCTestCase {
         XCTAssertEqual(docs.documents.map(\.kind), [
             .sealed(firstSegment: 0), .sealed(firstSegment: 40), .tail(firstSegment: 80, finalCount: 15),
         ])
-        XCTAssertEqual(docs.documents.map(\.cacheBreakpoint), [false, true, false])
+        XCTAssertEqual(docs.documents.map(\.cache), [nil, .short, nil])
         XCTAssertEqual(docs.documents[0].blocks.count, 40)
         XCTAssertEqual(docs.documents[2].blocks.count, 15)
     }
@@ -83,7 +83,7 @@ final class TranscriptDocumentsTests: XCTestCase {
 
     func testBriefAloneIsTheCachePrefixBeforeAnyChunkSeals() {
         let docs = TranscriptDocuments(segments: makeSegments(3), brief: "Context", timeZone: utc)
-        XCTAssertEqual(docs.documents.map(\.cacheBreakpoint), [true, false])
+        XCTAssertEqual(docs.documents.map(\.cache), [.short, nil])
     }
 
     func testResolveHandlesSpeechStillInProgress() {

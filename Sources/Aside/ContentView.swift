@@ -64,6 +64,7 @@ struct ContentView: View {
             askFocused = true
             if Keychain.loadAPIKey() == nil { showSettings = true }
         }
+        .task { await session.reloadKnowledge() }
     }
 
     private func label(for item: Tab) -> String {
@@ -122,6 +123,19 @@ struct ContentView: View {
                     .textFieldStyle(.roundedBorder)
                 Button(brief.isEmpty ? "Add brief" : "Edit brief") { showBrief = true }
             }
+            HStack(spacing: 6) {
+                Image(systemName: "folder")
+                Text("Knowledge: \(session.knowledgeSummary)")
+                    .lineLimit(2)
+                    .help(session.knowledgeFolder.path)
+                Spacer()
+                Button("Open") { NSWorkspace.shared.open(session.knowledgeFolder) }
+                Button("Change") { Task { await session.chooseKnowledgeFolder() } }
+                Button { Task { await session.reloadKnowledge() } } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Reload the files")
+            }
+            .font(.caption)
+            .controlSize(.small)
             if memory.calls > 0 {
                 Text("\(memory.calls) earlier call\(memory.calls == 1 ? "" : "s") remembered. Conflicts with what was said before will be flagged.")
                     .font(.caption)
@@ -190,7 +204,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if engine.exchanges.isEmpty {
-                        Text("Type a question below while the call runs. Each answer shows the lines it is based on.")
+                        Text("Type a question below, during a call or before one. Each answer shows the lines or files it is based on.")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(engine.exchanges) { exchange in

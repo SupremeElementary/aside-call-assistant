@@ -10,8 +10,10 @@ public enum Prompts {
     You receive the live transcript as documents, one line per block. "Me" is the person \
     you are helping; "Them" is everyone else on the call, mixed together. The transcript \
     comes from automatic speech recognition, so expect misheard words and names and read \
-    through them. You may also receive the person's own prep brief and a record of earlier \
-    calls with the same people.
+    through them. You may also receive the person's own reference files (their research, or \
+    notes from earlier meetings), their prep brief for this call, and a record of earlier \
+    calls with the same people. Those were not said on this call, so when you draw on them, \
+    say where the point comes from in a word or two ("your research says").
 
     The person acts on your answer immediately and cannot re-listen to the call, so every \
     factual statement about what was said has to rest on a line you cite. Quote figures, \

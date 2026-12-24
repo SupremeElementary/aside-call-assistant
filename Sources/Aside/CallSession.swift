@@ -16,6 +16,10 @@ final class CallSession: ObservableObject {
     /// Set when only the other side is being transcribed.
     @Published var micUnavailable = false
 
+    /// One-line description of the loaded reference files.
+    @Published var knowledgeSummary = "Loading…"
+    @Published var knowledgeFolder = KnowledgeLoader.folder()
+
     private let mic = MicCapture()
     private let systemAudio = SystemAudioCapture()
     private var micTranscriber: LiveTranscriber?
@@ -30,6 +34,19 @@ final class CallSession: ObservableObject {
     init() {
         engine = CallEngine(transport: URLSessionTransport(), memory: MemoryStore(root: Self.memoryFolder))
         engine.onChange = { [weak self] in self?.objectWillChange.send() }
+    }
+
+    /// Re-reads the knowledge folder. Called at launch, when the folder changes, and at the start of each call.
+    func reloadKnowledge() async {
+        let base = await KnowledgeLoader.load(from: knowledgeFolder)
+        engine.knowledge = base
+        knowledgeSummary = base.summary
+    }
+
+    func chooseKnowledgeFolder() async {
+        guard let url = KnowledgeLoader.chooseFolder() else { return }
+        knowledgeFolder = url
+        await reloadKnowledge()
     }
 
     private func applySettings() {
@@ -49,6 +66,7 @@ final class CallSession: ObservableObject {
         status = "Starting (the first run downloads Apple's speech model)…"
 
         applySettings()
+        await reloadKnowledge()
         engine.counterpart = counterpart
         engine.brief = brief
         engine.begin()

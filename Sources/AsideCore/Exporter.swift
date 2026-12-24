@@ -63,6 +63,7 @@ public enum Exporter {
         case .brief: return "your brief"
         case .history: return "a previous call"
         case .live: return "said just now"
+        case .knowledge(let title): return title
         }
     }
 }

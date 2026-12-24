@@ -64,8 +64,10 @@ public enum Requests {
             "context": doc.context,
             "citations": ["enabled": true],
         ]
-        if doc.cacheBreakpoint {
-            block["cache_control"] = ["type": "ephemeral"]
+        switch doc.cache {
+        case .hour: block["cache_control"] = ["type": "ephemeral", "ttl": "1h"]
+        case .short: block["cache_control"] = ["type": "ephemeral"]
+        case nil: break
         }
         return block
     }

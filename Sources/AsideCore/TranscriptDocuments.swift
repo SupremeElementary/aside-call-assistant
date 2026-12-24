@@ -4,7 +4,8 @@ import Foundation
 /// transcript lines and (2) the part of the call that can no longer change is cached
 /// between questions, which makes later questions faster and cheaper.
 ///
-/// Order of documents in a request: brief (optional), history (optional), then the
+/// Order of documents in a request: reference files (optional), brief (optional),
+/// history (optional), then the
 /// transcript in sealed chunks of `chunkSize` lines, then one open "tail" document with
 /// the newest lines and any speech still in progress. Sealed chunks never change once
 /// written, so everything up to the last sealed chunk is a stable cache prefix.
@@ -13,6 +14,8 @@ public struct TranscriptDocuments: Sendable {
 
     public struct Document: Equatable, Sendable {
         public enum Kind: Equatable, Sendable {
+            /// One of the user's reference files.
+            case knowledge(title: String)
             case brief
             case history
             /// Sealed transcript chunk starting at this segment id.
@@ -26,8 +29,15 @@ public struct TranscriptDocuments: Sendable {
         public let title: String
         public let context: String
         public let blocks: [String]
-        /// True on the one document that ends the stable prefix.
-        public var cacheBreakpoint = false
+        public var cache: CacheMark?
+    }
+
+    /// Where the API may cache everything up to and including a document.
+    public enum CacheMark: Equatable, Sendable {
+        /// Kept for an hour: reference files, which are identical for the whole call.
+        case hour
+        /// Kept for five minutes: the part of the call that can no longer change.
+        case short
     }
 
     public private(set) var documents: [Document] = []
@@ -38,9 +48,22 @@ public struct TranscriptDocuments: Sendable {
         partialMe: String = "",
         brief: String = "",
         history: [String] = [],
+        knowledge: KnowledgeBase = KnowledgeBase(),
         timeZone: TimeZone = .current
     ) {
-        let briefBlocks = Self.paragraphs(brief)
+        for file in knowledge.included {
+            let blocks = Chunker.blocks(file.text)
+            guard !blocks.isEmpty else { continue }
+            documents.append(Document(
+                kind: .knowledge(title: file.title),
+                title: file.title,
+                context: "One of the user's own reference files (research, or notes from earlier meetings). It was not said on this call.",
+                blocks: blocks
+            ))
+        }
+        let knowledgeEnd = documents.indices.last
+
+        let briefBlocks = Chunker.blocks(brief)
         if !briefBlocks.isEmpty {
             documents.append(Document(
                 kind: .brief,
@@ -71,9 +94,14 @@ public struct TranscriptDocuments: Sendable {
             start += Self.chunkSize
         }
 
-        // Everything before the tail is stable. Mark the last stable document.
+        // Everything before the tail is stable. Mark the last stable document, and mark the
+        // end of the reference files separately with the longer lifetime (longer marks must
+        // come first in a request).
         if let lastStable = documents.indices.last {
-            documents[lastStable].cacheBreakpoint = true
+            documents[lastStable].cache = .short
+        }
+        if let knowledgeEnd {
+            documents[knowledgeEnd].cache = .hour
         }
 
         var tailBlocks = segments[sealedCount...].map { Self.line($0, timeZone: timeZone) }
@@ -114,6 +142,8 @@ public struct TranscriptDocuments: Sendable {
         let doc = documents[documentIndex]
         guard startBlock >= 0, endBlock > startBlock, endBlock <= doc.blocks.count else { return nil }
         switch doc.kind {
+        case .knowledge(let title):
+            return .knowledge(title)
         case .brief:
             return .brief
         case .history:
@@ -127,12 +157,5 @@ public struct TranscriptDocuments: Sendable {
             }
             return .live
         }
-    }
-
-    static func paragraphs(_ text: String) -> [String] {
-        text.replacingOccurrences(of: "\r\n", with: "\n")
-            .components(separatedBy: "\n\n")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
     }
 }
