@@ -145,7 +145,7 @@ Both are changeable in Settings. Pick Haiku for answers if they feel slow; pick 
 
 **Not yet verified, in order of risk:**
 1. **Nothing has run against the real Claude API.** Request shapes follow the current documentation, but no key was available in the build environment. How well the ledger model spots real contradictions is unmeasured.
-2. **The Mac layer has never been compiled.** It passes a syntax check and matches Apple's documented signatures, but type errors are likely on the first build.
+2. **The Mac app compiles but has never been run.** GitHub's macOS 26 build passes with no warnings and produces `Aside.app`. Nobody has launched it yet.
 3. **Two transcribers at once.** Apple limits simultaneous speech analyses. If your own side fails to start, the app keeps going with the other side only and says so.
 4. **The Core Audio tap** on a real machine: the permission prompt, and switching audio devices mid-call.
 5. **Reading PDF and Word files** in the knowledge folder (uses Apple's readers; untested here).
